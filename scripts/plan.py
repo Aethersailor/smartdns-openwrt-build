@@ -50,21 +50,21 @@ def upstream_core():
         and re.fullmatch(r"Release[0-9]+(?:\.[0-9]+)*", release["tag_name"])
     }
     commits = api("repos/pymumu/openwrt-smartdns/commits?path=Makefile&per_page=30")
+    core_commits = {}
     recipes = {}
     for commit in commits:
         makefile = source_makefile("openwrt-smartdns", commit["sha"])
         version = make_value(makefile, "PKG_VERSION")
         if version not in tags or version in recipes:
             continue
-        recipes[version] = (commit["sha"], makefile)
-        if version == max(tags, key=version_key):
-            break
-    for version in sorted(recipes, key=version_key, reverse=True):
-        recipe_commit, makefile = recipes[version]
-        tag = tags[version]
-        core_commit = api(f"repos/pymumu/smartdns/commits/{tag}")["sha"]
-        if core_commit == make_value(makefile, "PKG_SOURCE_VERSION"):
-            return tag, core_commit, recipe_commit, makefile
+        if version not in core_commits:
+            core_commits[version] = api(f"repos/pymumu/smartdns/commits/{tags[version]}")["sha"]
+        if core_commits[version] == make_value(makefile, "PKG_SOURCE_VERSION"):
+            recipes[version] = (tags[version], core_commits[version], commit["sha"], makefile)
+            if version == max(tags, key=version_key):
+                break
+    if recipes:
+        return recipes[max(recipes, key=version_key)]
     raise RuntimeError("No author packaging recipe matches a published SmartDNS tag")
 
 
@@ -166,13 +166,16 @@ def sdk_metadata(channel, version, target):
 def discover(repository, target_file, channel, force):
     tag, core_commit, recipe_commit, recipe = upstream_core()
     previous = {"release": manifest(repository, tag), "snapshot": manifest(repository, "snapshot")}
-    source = sources(
-        tag,
-        core_commit,
-        recipe_commit,
-        recipe,
-        previous["release"]["source"] or manifest(repository, None)["source"],
-    )
+    stable_source = previous["release"]["source"] or manifest(repository, None)["source"]
+    snapshot_source = previous["snapshot"]["source"]
+    last_packages = {
+        component: max(
+            (stable_source.get(component, {}), snapshot_source.get(component, {})),
+            key=lambda item: (version_key(item.get("version", "0")), item.get("revision", 0)),
+        )
+        for component in ("core", "luci", "ui")
+    }
+    source = sources(tag, core_commit, recipe_commit, recipe, last_packages)
     stable = openwrt_release() if channel != "snapshot" else None
     targets = json.loads(target_file.read_text(encoding="utf-8"))
     matrix = []

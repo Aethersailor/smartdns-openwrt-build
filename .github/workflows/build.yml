@@ -1,6 +1,8 @@
 name: Build SmartDNS APKs
 
 on:
+  schedule:
+    - cron: '7 */4 * * *'
   workflow_dispatch:
     inputs:
       channel:
@@ -34,7 +36,7 @@ jobs:
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          CHANNEL: ${{ inputs.channel }}
+          CHANNEL: ${{ inputs.channel || 'all' }}
           FORCE: ${{ inputs.force }}
         run: |
           args=(--channel "$CHANNEL")

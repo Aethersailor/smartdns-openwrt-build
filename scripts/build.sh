@@ -40,6 +40,7 @@ sed -i "s/^PKG_RELEASE:=.*/PKG_RELEASE:=$luci_revision/" "$feed/luci-app-smartdn
 
 cd "$sdk"
 printf 'src-link smartdnsbuild %s\n' "$feed" > feeds.conf
+awk '$2 == "base" || $3 == "base" { print }' feeds.conf.default >> feeds.conf
 jq -r .sdk.feeds <<< "$BUILD" >> feeds.conf
 ./scripts/feeds update -a
 ./scripts/feeds install -p smartdnsbuild smartdns luci-app-smartdns
@@ -49,6 +50,7 @@ select_package() {
     printf 'CONFIG_PACKAGE_%s=m\n' "$1" >> .config
 }
 
+touch .config
 sed -i -E '/^CONFIG_ALL(=|_)/d; /^CONFIG_PACKAGE_(smartdns|luci-app-smartdns|luci-i18n-smartdns-)[^=]*=/d' .config
 printf '%s\n' 'CONFIG_ALL=n' 'CONFIG_ALL_KMODS=n' 'CONFIG_ALL_NONSHARED=n' >> .config
 select_package smartdns
