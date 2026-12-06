@@ -136,8 +136,8 @@ def openwrt_release():
     return max(versions, key=version_key)
 
 
-def sdk_metadata(channel, version, target):
-    section = "snapshots" if channel == "snapshot" else f"releases/{version}"
+def sdk_metadata(version, target):
+    section = "snapshots" if version == "snapshot" else f"releases/{version}"
     url = f'https://downloads.openwrt.org/{section}/targets/{target["target"]}/'
     profile = json.loads(download(f"{url}profiles.json"))
     if profile["arch_packages"] != target["arch"]:
@@ -165,27 +165,18 @@ def sdk_metadata(channel, version, target):
 
 def discover(repository, target_file, channel, force):
     tag, core_commit, recipe_commit, recipe = upstream_core()
-    previous = {"release": manifest(repository, tag), "snapshot": manifest(repository, "snapshot")}
-    stable_source = previous["release"]["source"] or manifest(repository, None)["source"]
-    snapshot_source = previous["snapshot"]["source"]
-    last_packages = {
-        component: max(
-            (stable_source.get(component, {}), snapshot_source.get(component, {})),
-            key=lambda item: (version_key(item.get("version", "0")), item.get("revision", 0)),
-        )
-        for component in ("core", "luci", "ui")
-    }
+    previous = manifest(repository, tag)
+    last_packages = previous["source"] or manifest(repository, None)["source"]
     source = sources(tag, core_commit, recipe_commit, recipe, last_packages)
-    stable = openwrt_release() if channel != "snapshot" else None
     targets = json.loads(target_file.read_text(encoding="utf-8"))
     matrix = []
-    for selected, version in (("release", stable), ("snapshot", "snapshot")):
-        if channel not in ("all", selected):
+    for selected, version in (("release", openwrt_release()), ("snapshot", "snapshot")):
+        if previous["builds"] and channel not in ("all", selected):
             continue
         for target in targets:
-            sdk = sdk_metadata(selected, version, target)
+            sdk = sdk_metadata(version, target)
             key = f'{version}/{target["arch"]}'
-            existing = previous[selected]["builds"].get(key, {})
+            existing = previous["builds"].get(key, {})
             components = [
                 name for name in ("core", "luci", "ui")
                 if force or existing.get("sdk") != sdk
@@ -195,11 +186,9 @@ def discover(repository, target_file, channel, force):
                 matrix.append({
                     **target,
                     "id": f'{version}-{target["arch"]}',
-                    "channel": selected,
                     "version": version,
                     "sdk": sdk,
                     "components": components,
-                    "reuse": existing.get("bundle") if len(components) < 3 else None,
                 })
     return {"source": source, "previous": previous, "matrix": matrix}
 

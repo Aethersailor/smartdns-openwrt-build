@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       channel:
-        description: OpenWrt channel
+        description: OpenWrt channel to update in an existing release
         type: choice
         options: [all, release, snapshot]
         default: all
