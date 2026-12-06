@@ -27,7 +27,7 @@ apk add ./smartdns-ui-*.apk
 
 ## 更新方式
 
-- GitHub Actions 每 4 小时检查一次构建输入。通过 Actions 页面也可以启动指定固件系列的构建。
+- GitHub Actions 每小时检查一次构建输入。通过 Actions 页面也可以启动指定固件系列的构建。
 - SmartDNS 本体和 Rust UI 插件使用同一上游正式标签。正式版 Release 的标签与 SmartDNS 上游相同。
 - LuCI 提交更新时单独编译 LuCI 与简中包。在作者为同一版 SmartDNS 更新 OpenWrt 配方中的 WebUI 提交时，单独补发 UI APK。
 - OpenWrt 发布新正式版或 Snapshot SDK 更新时，使用对应新 SDK 编译。下载页的 `manifest.json` 记录每套 APK 的源码提交、SDK 修订和校验值。

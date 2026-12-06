@@ -134,6 +134,18 @@ def publish_release(repository, tag, source, builds, directory, pubkey, prerelea
         gh("release", "edit", tag, "--title", title, "--notes-file", str(body), *flags)
 
 
+def publication_record(repository, tag, source, builds):
+    return {
+        "tag": tag,
+        "source": source,
+        "manifest": f"https://github.com/{repository}/releases/download/{tag}/manifest.json",
+        "packages": {
+            name: {"sdk": record["sdk"]["revision"], "sha256": record["sha256"]}
+            for name, record in builds.items()
+        },
+    }
+
+
 def record_publication(repository, published):
     endpoint = f"repos/{repository}/contents/published.json"
     existing = api(endpoint, missing=True)
@@ -185,15 +197,7 @@ def main():
                     destination, row, source, tag, apk, key, pubkey
                 )
             publish_release(repository, tag, source, builds, destination, pubkey, snapshot)
-            published[channel] = {
-                "tag": tag,
-                "source": source,
-                "manifest": f"https://github.com/{repository}/releases/download/{tag}/manifest.json",
-                "packages": {
-                    name: {"sdk": record["sdk"]["revision"], "sha256": record["sha256"]}
-                    for name, record in builds.items()
-                },
-            }
+            published[channel] = publication_record(repository, tag, source, builds)
     record_publication(repository, published)
 
 

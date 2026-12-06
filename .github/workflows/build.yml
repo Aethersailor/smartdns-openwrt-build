@@ -2,7 +2,7 @@ name: Build SmartDNS APKs
 
 on:
   schedule:
-    - cron: '7 */4 * * *'
+    - cron: '19 * * * *'
   workflow_dispatch:
     inputs:
       channel:

@@ -1,0 +1,82 @@
+{
+  "release": {
+    "manifest": "https://github.com/Aethersailor/smartdns-openwrt-build/releases/download/Release48.5/manifest.json",
+    "packages": {
+      "25.12.6/aarch64_cortex-a53": {
+        "sdk": "r33311-981c978eff",
+        "sha256": "7965a724492e082c85d1eeb4cb5b92a50b6352a010799ec0c0641d5ff9fbb944"
+      },
+      "25.12.6/aarch64_generic": {
+        "sdk": "r33311-981c978eff",
+        "sha256": "9f67597267799a220ba97206b4254b5166a5ddc5fc4480da7641498efd189983"
+      },
+      "25.12.6/x86_64": {
+        "sdk": "r33311-981c978eff",
+        "sha256": "3d37fbe5fff6968a1544ec4f7b5e4b5edd201dd8f5d51815f41aa251b376d4af"
+      }
+    },
+    "source": {
+      "core": {
+        "commit": "2cfe33407d6effb547759c97b775940f0407ff96",
+        "identity": "a82d609386880684601d54ebe2158c30bb9d5951cc39f913b9cf9a4098598973",
+        "revision": 1,
+        "version": "48.5"
+      },
+      "luci": {
+        "commit": "8f0c70281189fbdc1cd102bc134c1f6cac3a4640",
+        "identity": "8f0c70281189fbdc1cd102bc134c1f6cac3a4640",
+        "revision": 1,
+        "version": "1.2026.48.3"
+      },
+      "recipe": "9dce49aaf96fcff61a1901b7a28cf904c452967c",
+      "tag": "Release48.5",
+      "ui": {
+        "identity": "9dce49aaf96fcff61a1901b7a28cf904c452967c",
+        "revision": 1,
+        "version": "48.5",
+        "webui": "6a64c5bbfe89f7d05eec1a5d0b1c7d41972eb86c"
+      }
+    },
+    "tag": "Release48.5"
+  },
+  "snapshot": {
+    "manifest": "https://github.com/Aethersailor/smartdns-openwrt-build/releases/download/snapshot/manifest.json",
+    "packages": {
+      "snapshot/aarch64_cortex-a53": {
+        "sdk": "r38796-ea42d87528",
+        "sha256": "039b517bf6466afe6ec953a49dd8fdcb6ac7d8beb9745713b67ea6401cd3993c"
+      },
+      "snapshot/aarch64_generic": {
+        "sdk": "r38796-ea42d87528",
+        "sha256": "49699da186baa4658b9476431f1cad5e74a94872d7b4489844a86afc3d192b1f"
+      },
+      "snapshot/x86_64": {
+        "sdk": "r38801-f54e13544b",
+        "sha256": "f2fddd1a1ebba311536f9cb146c55581789652124446ead6598cbdcf72a57d9b"
+      }
+    },
+    "source": {
+      "core": {
+        "commit": "2cfe33407d6effb547759c97b775940f0407ff96",
+        "identity": "a82d609386880684601d54ebe2158c30bb9d5951cc39f913b9cf9a4098598973",
+        "revision": 1,
+        "version": "48.5"
+      },
+      "luci": {
+        "commit": "8f0c70281189fbdc1cd102bc134c1f6cac3a4640",
+        "identity": "8f0c70281189fbdc1cd102bc134c1f6cac3a4640",
+        "revision": 1,
+        "version": "1.2026.48.3"
+      },
+      "recipe": "9dce49aaf96fcff61a1901b7a28cf904c452967c",
+      "tag": "Release48.5",
+      "ui": {
+        "identity": "9dce49aaf96fcff61a1901b7a28cf904c452967c",
+        "revision": 1,
+        "version": "48.5",
+        "webui": "6a64c5bbfe89f7d05eec1a5d0b1c7d41972eb86c"
+      }
+    },
+    "tag": "snapshot"
+  }
+}
