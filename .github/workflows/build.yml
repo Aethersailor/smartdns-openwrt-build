@@ -1,0 +1,107 @@
+name: Build SmartDNS APKs
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: OpenWrt channel
+        type: choice
+        options: [all, release, snapshot]
+        default: all
+      force:
+        description: Rebuild the selected official SDKs
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smartdns-publish
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+      source: ${{ steps.plan.outputs.source }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Resolve upstream sources and official SDKs
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANNEL: ${{ inputs.channel }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          args=(--channel "$CHANNEL")
+          if [[ "$FORCE" == true ]]; then
+            args+=(--force)
+          fi
+          python3 scripts/plan.py "${args[@]}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: steps.plan.outputs.build == 'true'
+        with:
+          name: build-plan
+          path: plan.json
+          if-no-files-found: error
+          retention-days: 3
+
+  build:
+    name: Compile ${{ matrix.id }}
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        if: contains(matrix.components, 'ui')
+        with:
+          node-version: '22'
+      - name: Install SDK build dependencies
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get install -y --no-install-recommends gawk gettext libclang-dev libncurses-dev rsync swig zstd
+      - name: Compile with OpenWrt SDK
+        env:
+          BUILD: ${{ toJSON(matrix) }}
+          SOURCES: ${{ needs.plan.outputs.source }}
+        run: bash scripts/build.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: openwrt-${{ matrix.id }}
+          path: packages/*.apk
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    needs: [plan, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: build-plan
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: openwrt-*
+          path: artifacts
+      - name: Install the APK signing tool
+        run: bash scripts/apk-tool.sh
+      - name: Sign packages and publish releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK_SIGNING_KEY: ${{ secrets.APK_SIGNING_KEY }}
+        run: python3 scripts/publish.py

@@ -1,0 +1,5 @@
+[
+  {"arch": "x86_64", "target": "x86/64", "rust": "x86_64-unknown-linux-musl"},
+  {"arch": "aarch64_generic", "target": "rockchip/armv8", "rust": "aarch64-unknown-linux-musl"},
+  {"arch": "aarch64_cortex-a53", "target": "mediatek/filogic", "rust": "aarch64-unknown-linux-musl"}
+]
