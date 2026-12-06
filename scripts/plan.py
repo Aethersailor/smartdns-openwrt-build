@@ -208,6 +208,9 @@ def main():
             print(f'build={str(bool(plan["matrix"])).lower()}', file=stream)
             print(f'matrix={json.dumps({"include": plan["matrix"]}, separators=(",", ":"))}', file=stream)
             print(f'source={json.dumps(plan["source"], separators=(",", ":"))}', file=stream)
+            rows = plan["matrix"]
+            single_artifact = f'openwrt-{rows[0]["id"]}' if len(rows) == 1 else ""
+            print(f"single_artifact={single_artifact}", file=stream)
 
 
 if __name__ == "__main__":

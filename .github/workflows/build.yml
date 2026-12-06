@@ -28,6 +28,7 @@ jobs:
       build: ${{ steps.plan.outputs.build }}
       matrix: ${{ steps.plan.outputs.matrix }}
       source: ${{ steps.plan.outputs.source }}
+      single_artifact: ${{ steps.plan.outputs.single_artifact }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -98,8 +99,10 @@ jobs:
           name: build-plan
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
+          name: ${{ needs.plan.outputs.single_artifact }}
           pattern: openwrt-*
-          path: artifacts
+          path: ${{ needs.plan.outputs.single_artifact && format('artifacts/{0}', needs.plan.outputs.single_artifact) || 'artifacts' }}
+          merge-multiple: false
       - name: Install the APK signing tool
         run: bash scripts/apk-tool.sh
       - name: Sign packages and publish releases
