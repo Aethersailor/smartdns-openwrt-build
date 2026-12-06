@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-archive="$RUNNER_TEMP/apk-tools-static.apk"
-url=https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/apk-tools-static-3.0.11-r0.apk
-curl -fLsS --retry 3 "$url" -o "$archive"
-printf '%s  %s\n' 4723d45bde5855ed0981547e92c17f4f0328f79fbdfda4aa47d769b9e03ff397 "$archive" | sha256sum --check
-tar -xzf "$archive" -C "$RUNNER_TEMP" --strip-components=1 sbin/apk.static
-"$RUNNER_TEMP/apk.static" --version
+apk="$RUNNER_TEMP/apk.static"
+url=https://gitlab.alpinelinux.org/api/v4/projects/5/packages/generic/v3.0.11/x86_64/apk.static
+curl -fLsS --retry 3 "$url" -o "$apk"
+printf '%s  %s\n' ac97e5fc2345d69d515e5bec0d48578ac4c003ebc835d83b9398ce11a7d4cb97 "$apk" | sha256sum --check
+chmod +x "$apk"
+"$apk" --version

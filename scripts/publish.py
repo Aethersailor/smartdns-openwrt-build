@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import json
 import os
@@ -7,6 +8,8 @@ import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_STORED, ZipFile
+
+from plan import api
 
 
 PACKAGE_COMPONENTS = {
@@ -131,6 +134,26 @@ def publish_release(repository, tag, source, builds, directory, pubkey, prerelea
         gh("release", "edit", tag, "--title", title, "--notes-file", str(body), *flags)
 
 
+def record_publication(repository, published):
+    endpoint = f"repos/{repository}/contents/published.json"
+    existing = api(endpoint, missing=True)
+    latest = json.loads(base64.b64decode(existing["content"])) if existing else {}
+    latest.update(published)
+    content = json.dumps(latest, indent=2, sort_keys=True) + "\n"
+    payload = {
+        "message": "build: record published SmartDNS APKs",
+        "content": base64.b64encode(content.encode()).decode(),
+    }
+    if existing:
+        payload["sha"] = existing["sha"]
+    subprocess.run(
+        ["gh", "api", "--method", "PUT", endpoint, "--input", "-", "--jq", ".commit.sha"],
+        input=json.dumps(payload),
+        text=True,
+        check=True,
+    )
+
+
 def main():
     plan = json.loads(Path("plan.json").read_text(encoding="utf-8"))
     repository = os.environ["GITHUB_REPOSITORY"]
@@ -138,6 +161,7 @@ def main():
     runner = Path(os.environ["RUNNER_TEMP"])
     pubkey = Path("smartdns-openwrt-build.pem").resolve()
     apk = runner / "apk.static"
+    published = {}
     with TemporaryDirectory(dir=runner) as temporary:
         work = Path(temporary)
         key = work / "private.pem"
@@ -161,6 +185,16 @@ def main():
                     destination, row, source, tag, apk, key, pubkey
                 )
             publish_release(repository, tag, source, builds, destination, pubkey, snapshot)
+            published[channel] = {
+                "tag": tag,
+                "source": source,
+                "manifest": f"https://github.com/{repository}/releases/download/{tag}/manifest.json",
+                "packages": {
+                    name: {"sdk": record["sdk"]["revision"], "sha256": record["sha256"]}
+                    for name, record in builds.items()
+                },
+            }
+    record_publication(repository, published)
 
 
 if __name__ == "__main__":
