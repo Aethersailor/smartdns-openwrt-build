@@ -35,8 +35,11 @@ def package_name(filename):
     return match.group(1)
 
 
-def sign_packages(directory, row, source, existing, apk, key, pubkey):
-    files = sorted(Path("artifacts", f'openwrt-{row["id"]}').glob("*.apk"))
+def sign_packages(directory, row, source, existing, apk, key, pubkey, *, single_artifact):
+    artifacts = Path("artifacts")
+    if not single_artifact:
+        artifacts /= f'openwrt-{row["id"]}'
+    files = sorted(artifacts.glob("*.apk"))
     rebuilt = {package_name(path.name): path for path in files}
     expected = {name for name, component in PACKAGE_COMPONENTS.items() if component in row["components"]}
     if set(rebuilt) != expected or len(files) != len(expected):
@@ -159,6 +162,7 @@ def main():
     apk = runner / "apk.static"
     tag = source["tag"]
     builds = plan["previous"]["builds"]
+    single_artifact = len(plan["matrix"]) == 1
     with TemporaryDirectory(dir=runner) as temporary:
         work = Path(temporary)
         key = work / "private.pem"
@@ -170,7 +174,9 @@ def main():
 
         for row in plan["matrix"]:
             build = f'{row["version"]}/{row["arch"]}'
-            builds[build] = sign_packages(work, row, source, builds.get(build, {}), apk, key, pubkey)
+            builds[build] = sign_packages(
+                work, row, source, builds.get(build, {}), apk, key, pubkey, single_artifact=single_artifact
+            )
         publish_release(repository, tag, source, builds, work, pubkey)
     record_publication(repository, publication_record(repository, tag, source, builds))
 
