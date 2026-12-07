@@ -23,7 +23,7 @@ apk add "./$prefix-smartdns-ui.apk"
 
 ## 更新方式
 
-- GitHub Actions 每小时检查两种固件的构建输入。SDK 下载中断时会续传，暂时无法构建的目标在下次检查时重试。通过 Actions 页面也可以按固件系列手动重建。
+- GitHub Actions 每小时检查两种固件的构建输入。SDK 和校验表分段下载，传输失败的分段会重试。暂时无法构建的目标在下次检查时重试。通过 Actions 页面也可以按固件系列手动重建。
 - SmartDNS 本体和 Rust UI 插件使用同一上游正式标签。发布标签由上游标签和构建批次标识组成。
 - LuCI 提交更新时单独编译 LuCI 与简中包。在作者为同一版 SmartDNS 更新 OpenWrt 配方中的 WebUI 提交时，单独补发 UI APK。
 - OpenWrt 发布新正式版或 Snapshot SDK 更新时，使用对应新 SDK 编译。工作流先上传草稿，校验完整包组后再将其设为最新发布。上一批已验证的 APK 可继续下载。`manifest.json` 记录各目标的源码提交、SDK 修订和 APK 校验值。

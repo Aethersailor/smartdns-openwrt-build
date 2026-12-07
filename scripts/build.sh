@@ -21,24 +21,7 @@ components=$(jq -r '.components | join(" ")' <<< "$BUILD")
 
 printf 'Downloading OpenWrt SDK %s\n' "$sdk_url"
 archive="$work/sdk.tar.zst"
-for attempt in 1 2 3; do
-    if curl -fLsS --http1.1 --continue-at - --connect-timeout 20 --max-time 900 \
-        --speed-limit 32768 --speed-time 60 \
-        --write-out 'SDK HTTP %{http_code}, received %{size_download} bytes in %{time_total}s\n' \
-        "$sdk_url" -o "$archive"; then
-        break
-    else
-        status=$?
-    fi
-    if [[ "$attempt" == 3 ]]; then
-        exit "$status"
-    fi
-    # A refreshed Snapshot or a server that rejects ranges can invalidate the partial file.
-    if [[ "$status" == 22 || "$status" == 33 ]]; then
-        rm -f -- "$archive"
-    fi
-    sleep "$((attempt * 2))"
-done
+python3 "$(dirname -- "$0")/download_openwrt.py" "$sdk_url" "$archive"
 printf '%s  %s\n' "$sdk_hash" "$archive" | sha256sum --check
 tar --zstd -xf "$archive" -C "$sdk" --strip-components=1
 

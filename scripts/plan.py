@@ -6,12 +6,15 @@ import re
 import subprocess
 from http.client import HTTPException
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from time import sleep
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
+from download_openwrt import download as download_file
 
-METADATA_ERRORS = (OSError, HTTPException, KeyError, ValueError)
+
+METADATA_ERRORS = (OSError, HTTPException, subprocess.SubprocessError, KeyError, ValueError)
 
 
 def api(path, *, accept=None, missing=False):
@@ -169,10 +172,14 @@ def sdk_metadata(version, target, previous=None):
         "version.buildinfo": version_info,
     }
     checksums = {}
-    for line in download(f"{url}sha256sums").splitlines():
-        match = re.fullmatch(r"([0-9a-f]{64})\s+\*?(\S+)", line)
-        if match and (match[2] in metadata or re.fullmatch(r"openwrt-sdk-\S+\.Linux-x86_64\.tar\.zst", match[2])):
-            checksums[match[2]] = match[1]
+    with TemporaryDirectory() as temporary:
+        path = Path(temporary) / "sha256sums"
+        download_file(f"{url}sha256sums", path)
+        with path.open(encoding="utf-8") as stream:
+            for line in stream:
+                match = re.fullmatch(r"([0-9a-f]{64})\s+\*?(\S+)", line.rstrip("\n"))
+                if match and (match[2] in metadata or re.fullmatch(r"openwrt-sdk-\S+\.Linux-x86_64\.tar\.zst", match[2])):
+                    checksums[match[2]] = match[1]
     archives = checksums.keys() - metadata.keys()
     if len(archives) != 1:
         raise ValueError(f"Expected one OpenWrt SDK archive in {url}")
