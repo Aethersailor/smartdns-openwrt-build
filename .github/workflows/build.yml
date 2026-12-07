@@ -129,3 +129,11 @@ jobs:
           APK_SIGNING_KEY: ${{ secrets.APK_SIGNING_KEY }}
           REUSE_LUCI_RUN: ${{ inputs.reuse_luci_run }}
         run: python3 scripts/publish.py
+
+  notify-feed:
+    needs: publish
+    uses: Aethersailor/openwrt-package-feed/.github/workflows/notify-feed.yml@b89d3cff99cb9392f9306f9315441b25fadf0981
+    with:
+      app_client_id: ${{ vars.FEED_DISPATCH_APP_CLIENT_ID }}
+    secrets:
+      app_private_key: ${{ secrets.FEED_DISPATCH_APP_PRIVATE_KEY }}
