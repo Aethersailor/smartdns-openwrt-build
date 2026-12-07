@@ -117,6 +117,7 @@ def sources(tag, core_commit, recipe_commit, makefile, previous):
         "luci": {
             "commit": luci_commit,
             "identity": luci_commit,
+            "po_version_prefix": "100.",
             "version": luci_version,
             "revision": package_revision(previous.get("luci", {}), luci_version, luci_release, luci_commit),
         },
@@ -163,22 +164,31 @@ def sdk_metadata(version, target):
     }
 
 
-def discover(repository, target_file, channel, force):
+def discover(repository, target_file, channel, force, *, luci_only=False):
     tag, core_commit, recipe_commit, recipe = upstream_core()
     previous = manifest(repository, tag)
     last_packages = previous["source"] or manifest(repository, None)["source"]
     source = sources(tag, core_commit, recipe_commit, recipe, last_packages)
     targets = json.loads(target_file.read_text(encoding="utf-8"))
+    if luci_only:
+        # Both LuCI APKs are noarch, so one SDK suffices.
+        targets = targets[:1]
+        versions = (("snapshot", "snapshot"),)
+        component_names = ("luci",)
+    else:
+        versions = (("release", openwrt_release()), ("snapshot", "snapshot"))
+        component_names = ("core", "luci", "ui")
+
     matrix = []
-    for selected, version in (("release", openwrt_release()), ("snapshot", "snapshot")):
-        if previous["builds"] and channel not in ("all", selected):
+    for selected, version in versions:
+        if not luci_only and previous["builds"] and channel not in ("all", selected):
             continue
         for target in targets:
             sdk = sdk_metadata(version, target)
             key = f'{version}/{target["arch"]}'
             existing = previous["builds"].get(key, {})
             components = [
-                name for name in ("core", "luci", "ui")
+                name for name in component_names
                 if force or existing.get("sdk") != sdk
                 or existing.get("source", {}).get(name) != source[name]
             ]
@@ -198,9 +208,10 @@ def main():
     parser.add_argument("--repository", default=os.environ.get("GITHUB_REPOSITORY"))
     parser.add_argument("--channel", choices=("all", "release", "snapshot"), default="all")
     parser.add_argument("--force", action="store_true")
+    parser.add_argument("--luci-only", action="store_true")
     parser.add_argument("--output", type=Path, default=Path("plan.json"))
     args = parser.parse_args()
-    plan = discover(args.repository, Path("targets.json"), args.channel, args.force)
+    plan = discover(args.repository, Path("targets.json"), args.channel, args.force, luci_only=args.luci_only)
     args.output.write_text(json.dumps(plan, indent=2) + "\n", encoding="utf-8")
     print(f'{plan["source"]["tag"]}: {len(plan["matrix"])} SDK builds')
     if output := os.environ.get("GITHUB_OUTPUT"):

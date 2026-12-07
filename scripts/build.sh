@@ -16,6 +16,8 @@ luci=$(jq -r .luci.commit <<< "$SOURCES")
 core_revision=$(jq -r .core.revision <<< "$SOURCES")
 ui_version=$(jq -r '.ui | "\(.version)-r\(.revision)"' <<< "$SOURCES")
 luci_revision=$(jq -r .luci.revision <<< "$SOURCES")
+po_version_prefix=$(jq -r '.luci.po_version_prefix // ""' <<< "$SOURCES")
+components=$(jq -r '.components | join(" ")' <<< "$BUILD")
 
 curl -fLsS --retry 3 "$sdk_url" -o "$work/sdk.tar.zst"
 printf '%s  %s\n' "$sdk_hash" "$work/sdk.tar.zst" | sha256sum --check
@@ -36,7 +38,19 @@ sed -i \
     -e "/^define Package\/smartdns-ui$/a\  VERSION:=$ui_version" \
     -e 's/npm install --prefix/npm ci --prefix/' \
     "$feed/smartdns/Makefile"
-sed -i "s/^PKG_RELEASE:=.*/PKG_RELEASE:=$luci_revision/" "$feed/luci-app-smartdns/Makefile"
+luci_makefile="$feed/luci-app-smartdns/Makefile"
+sed -i "s/^PKG_RELEASE:=.*/PKG_RELEASE:=$luci_revision/" "$luci_makefile"
+{
+    printf 'PKG_PO_VERSION = $(if $(DUMP),x,%s$(strip $(call findrev)))\n' "$po_version_prefix"
+    if [[ "$components" == luci ]]; then
+        # SmartDNS is a runtime dependency of LuCI, so keep it out of the SDK build graph.
+        printf 'LUCI_EXTRA_DEPENDS := smartdns\n'
+        sed '/^LUCI_DEPENDS:=/s/ +smartdns / /' "$luci_makefile"
+    else
+        cat "$luci_makefile"
+    fi
+} > "$work/luci-app-smartdns.mk"
+mv "$work/luci-app-smartdns.mk" "$luci_makefile"
 
 cd "$sdk"
 printf 'src-link smartdnsbuild %s\n' "$feed" > feeds.conf
@@ -45,7 +59,6 @@ jq -r .sdk.feeds <<< "$BUILD" >> feeds.conf
 ./scripts/feeds update -a
 ./scripts/feeds install -p smartdnsbuild smartdns luci-app-smartdns
 
-components=$(jq -r '.components | join(" ")' <<< "$BUILD")
 select_package() {
     printf 'CONFIG_PACKAGE_%s=m\n' "$1" >> .config
 }
@@ -53,7 +66,9 @@ select_package() {
 touch .config
 sed -i -E '/^CONFIG_ALL(=|_)/d; /^CONFIG_PACKAGE_(smartdns|luci-app-smartdns|luci-i18n-smartdns-)[^=]*=/d' .config
 printf '%s\n' 'CONFIG_ALL=n' 'CONFIG_ALL_KMODS=n' 'CONFIG_ALL_NONSHARED=n' >> .config
-select_package smartdns
+if [[ "$components" != luci ]]; then
+    select_package smartdns
+fi
 
 if [[ " $components " == *" ui "* ]]; then
     select_package smartdns-ui
