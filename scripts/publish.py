@@ -8,7 +8,7 @@ import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from plan import api
+from plan import api, manifest
 
 
 PACKAGE_COMPONENTS = {
@@ -36,7 +36,9 @@ def package_name(filename):
 
 
 def sign_packages(directory, row, source, existing, apk, key, pubkey):
-    artifacts = Path("artifacts", f'openwrt-{row["id"]}')
+    luci_artifact = row.get("luci_artifact")
+    artifact_id = luci_artifact["id"] if luci_artifact else row["id"]
+    artifacts = Path("artifacts", f"openwrt-{artifact_id}")
     files = sorted(artifacts.glob("*.apk"))
     rebuilt = {package_name(path.name): path for path in files}
     expected = {name for name, component in PACKAGE_COMPONENTS.items() if component in row["components"]}
@@ -54,6 +56,8 @@ def sign_packages(directory, row, source, existing, apk, key, pubkey):
         shutil.copyfile(package, target)
         subprocess.run([apk, "--allow-untrusted", "adbsign", "--sign-key", key, target], check=True)
         packages[name] = {"asset": target.name, "version": version, "sha256": digest(target)}
+        if luci_artifact:
+            packages[name]["build"] = luci_artifact
         signed.append(target)
 
     if set(packages) != set(PACKAGE_COMPONENTS):
@@ -64,7 +68,7 @@ def sign_packages(directory, row, source, existing, apk, key, pubkey):
         "target": row["target"],
         "version": row["version"],
         "sdk": row["sdk"],
-        "source": source,
+        "source": {**existing["source"], "luci": source["luci"]} if luci_artifact else source,
         "workflow": f'{os.environ["GITHUB_SERVER_URL"]}/{os.environ["GITHUB_REPOSITORY"]}/actions/runs/{os.environ["GITHUB_RUN_ID"]}',
         "packages": packages,
     }
@@ -151,9 +155,47 @@ def record_publication(repository, published):
     )
 
 
+def plan_from_luci_run(repository, run_id):
+    if not run_id.isascii() or not run_id.isdecimal():
+        raise ValueError("Expected a numeric LuCI Actions run ID")
+    run = api(f"repos/{repository}/actions/runs/{run_id}")
+    if run["path"] != ".github/workflows/build.yml" or run["conclusion"] != "success":
+        raise ValueError(f"Run {run_id} is not a successful SmartDNS build")
+    artifacts = Path("artifacts")
+    gh("run", "download", run_id, "--repo", repository, "--dir", str(artifacts))
+    built_plan = json.loads((artifacts / "build-plan" / "plan.json").read_text(encoding="utf-8"))
+    built, = built_plan["matrix"]
+    if built["components"] != ["luci"]:
+        raise ValueError(f"Run {run_id} did not build just the LuCI packages")
+
+    previous = manifest(repository, None)
+    source = {**previous["source"], "luci": built_plan["source"]["luci"]}
+    if not previous["builds"] or source.get("tag") != built_plan["source"]["tag"]:
+        raise ValueError("The LuCI artifact must match the current SmartDNS release")
+    if previous["source"].get("luci") not in (built_plan["previous"]["source"].get("luci"), source["luci"]):
+        raise ValueError("The published LuCI source changed since this build")
+    luci_artifact = {"id": built["id"], "sdk": built["sdk"]["revision"], "workflow": run["html_url"]}
+    matrix = [
+        {
+            **row,
+            "id": f'{row["version"]}-{row["arch"]}',
+            "components": ["luci"],
+            "luci_artifact": luci_artifact,
+        }
+        for row in previous["builds"].values()
+    ]
+    print(f'Reusing LuCI APKs from run {run_id} for {len(matrix)} existing {source["tag"]} entries')
+    return {"source": source, "previous": previous, "matrix": matrix}
+
+
 def main():
-    plan = json.loads(Path("plan.json").read_text(encoding="utf-8"))
     repository = os.environ["GITHUB_REPOSITORY"]
+    reuse_luci_run = os.environ.get("REUSE_LUCI_RUN")
+    plan = (
+        plan_from_luci_run(repository, reuse_luci_run)
+        if reuse_luci_run
+        else json.loads(Path("plan.json").read_text(encoding="utf-8"))
+    )
     source = plan["source"]
     runner = Path(os.environ["RUNNER_TEMP"])
     pubkey = Path("smartdns-openwrt-build.pem").resolve()
