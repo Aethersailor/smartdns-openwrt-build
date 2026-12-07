@@ -110,36 +110,26 @@
       "apk": {
         "luci-app-smartdns": {
           "asset": "openwrt-snapshot-x86_64-luci-app-smartdns.apk",
-          "build": {
-            "id": "25.12.6-x86_64",
-            "sdk": "r33311-981c978eff",
-            "workflow": "https://github.com/Aethersailor/smartdns-openwrt-build/actions/runs/47750623337"
-          },
-          "sha256": "11418ff486d541a68cd1c2974b46cab7ec860ba3ef68b88ef8162ec270f5f8ca",
+          "sha256": "7c485eafbd8a9d2906540cd098b744b8cf566ffe8d9d304af49d7aa3f92e6d96",
           "version": "1.2026.48.3-r1"
         },
         "luci-i18n-smartdns-zh-cn": {
           "asset": "openwrt-snapshot-x86_64-luci-i18n-smartdns-zh-cn.apk",
-          "build": {
-            "id": "25.12.6-x86_64",
-            "sdk": "r33311-981c978eff",
-            "workflow": "https://github.com/Aethersailor/smartdns-openwrt-build/actions/runs/47750623337"
-          },
-          "sha256": "df19876b91df5ef34d4afc18814d897cdb990e2e43514a4d32884c4fdc51b06e",
+          "sha256": "bb17535d19488b0b65d79651d317781287b26864cb41c76becc979ad6add0d38",
           "version": "100.26.306.39051~8f0c702"
         },
         "smartdns": {
           "asset": "openwrt-snapshot-x86_64-smartdns.apk",
-          "sha256": "22616173b15486adebc44009ac5a74bb69a940d51b832e962ca0672c47552ccd",
+          "sha256": "93f0ece9405ad56c56fb7446aaca1f2c0ef05446a44287bef21e7aae7c224f3b",
           "version": "48.5-r1"
         },
         "smartdns-ui": {
           "asset": "openwrt-snapshot-x86_64-smartdns-ui.apk",
-          "sha256": "52e3e0dd90d00514210ea901d76cd512d9524ec15f5ef7af1c4b66ab9223e8c1",
+          "sha256": "4aec6a633e1084908bb8b3fe7e7fddcd0c62470072ad00cac4eb2d1bb9fc1c79",
           "version": "48.5-r1"
         }
       },
-      "sdk": "r38801-f54e13544b"
+      "sdk": "r38871-5bf20f7494"
     }
   },
   "source": {
