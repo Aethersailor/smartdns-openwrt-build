@@ -173,7 +173,7 @@ def discover(repository, target_file, channel, force, *, luci_only=False):
     if luci_only:
         # Both LuCI APKs are noarch, so one SDK suffices.
         targets = targets[:1]
-        versions = (("snapshot", "snapshot"),)
+        versions = (("release", openwrt_release()),) if channel == "release" else (("snapshot", "snapshot"),)
         component_names = ("luci",)
     else:
         versions = (("release", openwrt_release()), ("snapshot", "snapshot"))
