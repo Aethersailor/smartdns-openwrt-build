@@ -45,13 +45,7 @@ luci_makefile="$feed/luci-app-smartdns/Makefile"
 sed -i "s/^PKG_RELEASE:=.*/PKG_RELEASE:=$luci_revision/" "$luci_makefile"
 {
     printf 'PKG_PO_VERSION = $(if $(DUMP),x,%s$(strip $(call findrev)))\n' "$po_version_prefix"
-    if [[ "$components" == luci ]]; then
-        # SmartDNS is a runtime dependency of LuCI, so keep it out of the SDK build graph.
-        printf 'LUCI_EXTRA_DEPENDS := smartdns\n'
-        sed '/^LUCI_DEPENDS:=/s/ +smartdns / /' "$luci_makefile"
-    else
-        cat "$luci_makefile"
-    fi
+    cat "$luci_makefile"
 } > "$work/luci-app-smartdns.mk"
 mv "$work/luci-app-smartdns.mk" "$luci_makefile"
 
@@ -69,9 +63,7 @@ select_package() {
 touch .config
 sed -i -E '/^CONFIG_ALL(=|_)/d; /^CONFIG_PACKAGE_(smartdns|luci-app-smartdns|luci-i18n-smartdns-)[^=]*=/d' .config
 printf '%s\n' 'CONFIG_ALL=n' 'CONFIG_ALL_KMODS=n' 'CONFIG_ALL_NONSHARED=n' >> .config
-if [[ "$components" != luci ]]; then
-    select_package smartdns
-fi
+select_package smartdns
 
 if [[ " $components " == *" ui "* ]]; then
     select_package smartdns-ui
@@ -94,7 +86,14 @@ fi
 if [[ " $components " == *" luci "* ]]; then
     build_targets+=(package/feeds/smartdnsbuild/luci-app-smartdns/compile)
 fi
-make -j"$(nproc)" V=s "${build_targets[@]}"
+if [[ "$components" == luci ]]; then
+    # Run the SDK package make after defconfig so --assume-old skips the SmartDNS
+    # compile target without changing the LuCI APK's runtime dependencies.
+    OPENWRT_BUILD=1 make -r -j"$(nproc)" V=s \
+        --assume-old=package/feeds/smartdnsbuild/smartdns/compile "${build_targets[@]}"
+else
+    make -j"$(nproc)" V=s "${build_targets[@]}"
+fi
 
 package_dir="bin/packages/$arch/smartdnsbuild"
 case " $components " in
