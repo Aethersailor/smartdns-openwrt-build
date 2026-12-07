@@ -87,8 +87,8 @@ if [[ " $components " == *" luci "* ]]; then
     build_targets+=(package/feeds/smartdnsbuild/luci-app-smartdns/compile)
 fi
 if [[ "$components" == luci ]]; then
-    # Run the SDK package make after defconfig so --assume-old skips the SmartDNS
-    # compile target without changing the LuCI APK's runtime dependencies.
+    # The SDK's normal entry point prepares staging before invoking its package make.
+    make prereq
     OPENWRT_BUILD=1 make -r -j"$(nproc)" V=s \
         --assume-old=package/feeds/smartdnsbuild/smartdns/compile "${build_targets[@]}"
 else
