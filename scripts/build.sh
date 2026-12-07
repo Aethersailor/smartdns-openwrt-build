@@ -19,7 +19,10 @@ luci_revision=$(jq -r .luci.revision <<< "$SOURCES")
 po_version_prefix=$(jq -r '.luci.po_version_prefix // ""' <<< "$SOURCES")
 components=$(jq -r '.components | join(" ")' <<< "$BUILD")
 
-curl -fLsS --retry 3 "$sdk_url" -o "$work/sdk.tar.zst"
+printf 'Downloading OpenWrt SDK %s\n' "$sdk_url"
+curl -fLsS --connect-timeout 20 --max-time 150 --retry 1 --retry-delay 2 \
+    --write-out 'SDK HTTP %{http_code}, received %{size_download} bytes in %{time_total}s\n' \
+    "$sdk_url" -o "$work/sdk.tar.zst"
 printf '%s  %s\n' "$sdk_hash" "$work/sdk.tar.zst" | sha256sum --check
 tar --zstd -xf "$work/sdk.tar.zst" -C "$sdk" --strip-components=1
 
