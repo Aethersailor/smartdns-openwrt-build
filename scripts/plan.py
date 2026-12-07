@@ -4,8 +4,14 @@ import json
 import os
 import re
 import subprocess
+from http.client import HTTPException
 from pathlib import Path
+from time import sleep
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
+
+
+METADATA_ERRORS = (OSError, HTTPException, KeyError, ValueError)
 
 
 def api(path, *, accept=None, missing=False):
@@ -22,8 +28,16 @@ def api(path, *, accept=None, missing=False):
 
 def download(url):
     request = Request(url, headers={"User-Agent": "smartdns-openwrt-build"})
-    with urlopen(request, timeout=60) as response:
-        return response.read().decode("utf-8")
+    for attempt in range(3):
+        try:
+            with urlopen(request, timeout=60) as response:
+                return response.read().decode("utf-8")
+        except (OSError, HTTPException) as error:
+            if attempt == 2 or (
+                isinstance(error, HTTPError) and 400 <= error.code < 500 and error.code not in (408, 429)
+            ):
+                raise
+            sleep(2 ** (attempt + 1))
 
 
 def source_makefile(repo, commit):
@@ -72,14 +86,15 @@ def version_key(version):
     return tuple(int(part) for part in version.split("."))
 
 
-def manifest(repository, tag):
-    path = "latest" if tag is None else f"tags/{tag}"
-    release = api(f"repos/{repository}/releases/{path}", missing=True)
-    if release:
-        for asset in release["assets"]:
-            if asset["name"] == "manifest.json":
-                return json.loads(download(f'{asset["browser_download_url"]}?id={asset["id"]}'))
-    return {"source": {}, "builds": {}}
+def manifest(repository):
+    release = api(f"repos/{repository}/releases/latest", missing=True)
+    if release is None:
+        return {"source": {}, "builds": {}, "release_tag": None}
+    for asset in release["assets"]:
+        if asset["name"] == "manifest.json":
+            current = json.loads(download(f'{asset["browser_download_url"]}?id={asset["id"]}'))
+            return {**current, "release_tag": release["tag_name"]}
+    raise ValueError(f'{release["tag_name"]} has no manifest.json')
 
 
 def package_revision(previous, version, upstream, identity):
@@ -125,82 +140,116 @@ def sources(tag, core_commit, recipe_commit, makefile, previous):
 
 
 def openwrt_release():
-    releases = api("repos/openwrt/openwrt/releases?per_page=30")
-    versions = [
-        release["tag_name"][1:]
-        for release in releases
-        if not release["draft"]
-        and not release["prerelease"]
-        and re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", release["tag_name"])
-        and version_key(release["tag_name"][1:]) >= (25, 12, 0)
-    ]
-    return max(versions, key=version_key)
+    version = json.loads(download("https://downloads.openwrt.org/.versions.json"))["stable_version"]
+    if not isinstance(version, str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version) or version_key(version) < (25, 12, 0):
+        raise ValueError(f"OpenWrt returned an unsupported stable version: {version}")
+    return version
 
 
-def sdk_metadata(version, target):
+def sdk_metadata(version, target, previous=None):
     section = "snapshots" if version == "snapshot" else f"releases/{version}"
     url = f'https://downloads.openwrt.org/{section}/targets/{target["target"]}/'
-    profile = json.loads(download(f"{url}profiles.json"))
+    version_info = download(f"{url}version.buildinfo")
+    feeds_info = download(f"{url}feeds.buildinfo")
+    revision = version_info.strip()
+    feed_lines = [line for line in feeds_info.splitlines() if re.match(r"src-git (?:packages|luci) ", line)]
+    if {line.split()[1] for line in feed_lines} != {"packages", "luci"}:
+        raise ValueError(f"OpenWrt SDK feed revisions are missing at {url}")
+    feeds = "\n".join(feed_lines) + "\n"
+    if previous and previous["revision"] == revision and previous["feeds"] == feeds:
+        return previous
+
+    profiles = download(f"{url}profiles.json")
+    profile = json.loads(profiles)
     if profile["arch_packages"] != target["arch"]:
         raise ValueError(f"Unexpected package architecture for {target['target']}")
-    checksums = download(f"{url}sha256sums")
-    fingerprint, archive = next(
-        line.split(maxsplit=1)
-        for line in checksums.splitlines()
-        if re.search(r"\s+\*?openwrt-sdk-\S+\.Linux-x86_64\.tar\.zst$", line)
-    )
-    feeds = download(f"{url}feeds.buildinfo")
-    revision = download(f"{url}version.buildinfo").strip()
-    if revision != profile["version_code"]:
+    metadata = {
+        "profiles.json": profiles,
+        "feeds.buildinfo": feeds_info,
+        "version.buildinfo": version_info,
+    }
+    checksums = {}
+    for line in download(f"{url}sha256sums").splitlines():
+        match = re.fullmatch(r"([0-9a-f]{64})\s+\*?(\S+)", line)
+        if match and (match[2] in metadata or re.fullmatch(r"openwrt-sdk-\S+\.Linux-x86_64\.tar\.zst", match[2])):
+            checksums[match[2]] = match[1]
+    archives = checksums.keys() - metadata.keys()
+    if len(archives) != 1:
+        raise ValueError(f"Expected one OpenWrt SDK archive in {url}")
+    archive, = archives
+    if revision != profile["version_code"] or any(
+        name in checksums and hashlib.sha256(content.encode()).hexdigest() != checksums[name]
+        for name, content in metadata.items()
+    ):
         raise ValueError(f"OpenWrt SDK metadata is being updated at {url}")
     return {
-        "url": url + archive.lstrip("*"),
-        "sha256": fingerprint,
+        "url": url + archive,
+        "sha256": checksums[archive],
         "revision": revision,
-        "feeds": "\n".join(
-            line for line in feeds.splitlines() if re.match(r"src-git (?:packages|luci) ", line)
-        )
-        + "\n",
+        "feeds": feeds,
     }
 
 
 def discover(repository, target_file, channel, force, *, luci_only=False):
-    tag, core_commit, recipe_commit, recipe = upstream_core()
-    previous = manifest(repository, tag)
-    last_packages = previous["source"] or manifest(repository, None)["source"]
-    source = sources(tag, core_commit, recipe_commit, recipe, last_packages)
+    previous = manifest(repository)
+    pending = []
+    try:
+        tag, core_commit, recipe_commit, recipe = upstream_core()
+        source = sources(tag, core_commit, recipe_commit, recipe, previous["source"])
+        if previous["source"] and version_key(source["core"]["version"]) < version_key(previous["source"]["core"]["version"]):
+            raise ValueError("The matched upstream release is older than the published release")
+    except (RuntimeError, *METADATA_ERRORS) as error:
+        if not previous["source"]:
+            raise
+        source = previous["source"]
+        pending.append(f"upstream source discovery: {error}")
+    tag = source["tag"]
+    current_builds = previous["builds"] if previous["source"].get("tag") == tag else {}
     targets = json.loads(target_file.read_text(encoding="utf-8"))
     if luci_only:
         # Both LuCI APKs are noarch, so one SDK suffices.
         targets = targets[:1]
-        versions = (("release", openwrt_release()),) if channel == "release" else (("snapshot", "snapshot"),)
+        channels = ("release",) if channel == "release" else ("snapshot",)
         component_names = ("luci",)
     else:
-        versions = (("release", openwrt_release()), ("snapshot", "snapshot"))
+        channels = ("release", "snapshot") if not current_builds or channel == "all" else (channel,)
         component_names = ("core", "luci", "ui")
 
     matrix = []
-    for selected, version in versions:
-        if not luci_only and previous["builds"] and channel not in ("all", selected):
+    required = {}
+    for selected in channels:
+        try:
+            version = openwrt_release() if selected == "release" else "snapshot"
+        except METADATA_ERRORS as error:
+            pending.append(f"{selected} SDK discovery: {error}")
             continue
+        required[version] = [f'{version}/{target["arch"]}' for target in targets]
         for target in targets:
-            sdk = sdk_metadata(version, target)
             key = f'{version}/{target["arch"]}'
-            existing = previous["builds"].get(key, {})
+            existing = current_builds.get(key, {})
             components = [
                 name for name in component_names
-                if force or existing.get("sdk") != sdk
-                or existing.get("source", {}).get(name) != source[name]
+                if force or existing.get("source", {}).get(name) != source[name]
             ]
+            try:
+                sdk = sdk_metadata(version, target, None if components else existing.get("sdk"))
+            except METADATA_ERRORS as error:
+                pending.append(f"{key}: {error}")
+                continue
+            if existing.get("sdk") != sdk:
+                components = list(component_names)
             if components:
+                build_id = f'{version}-{target["arch"]}'
+                fingerprint = hashlib.sha256(json.dumps([sdk, source, components], sort_keys=True).encode()).hexdigest()[:16]
                 matrix.append({
                     **target,
-                    "id": f'{version}-{target["arch"]}',
+                    "id": build_id,
+                    "artifact": f"openwrt-{build_id}-{fingerprint}",
                     "version": version,
                     "sdk": sdk,
                     "components": components,
                 })
-    return {"source": source, "previous": previous, "matrix": matrix}
+    return {"source": source, "previous": previous, "matrix": matrix, "required": required, "pending": pending}
 
 
 def main():
@@ -212,16 +261,25 @@ def main():
     parser.add_argument("--output", type=Path, default=Path("plan.json"))
     args = parser.parse_args()
     plan = discover(args.repository, Path("targets.json"), args.channel, args.force, luci_only=args.luci_only)
+    tracked = Path("published.json")
+    recorded = json.loads(tracked.read_text(encoding="utf-8")) if tracked.exists() else {}
+    release_tag = plan["previous"]["release_tag"]
+    reconcile = bool(release_tag and release_tag != recorded.get("tag") and not args.luci_only)
     args.output.write_text(json.dumps(plan, indent=2) + "\n", encoding="utf-8")
     print(f'{plan["source"]["tag"]}: {len(plan["matrix"])} SDK builds')
+    for message in plan["pending"]:
+        print(f"Deferred {message}")
+    if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with Path(summary).open("a", encoding="utf-8") as stream:
+            print(f'### SmartDNS {plan["source"]["tag"]}\n\nSDK builds queued: {len(plan["matrix"])}', file=stream)
+            for message in plan["pending"]:
+                print(f"\n- Deferred {message}", file=stream)
     if output := os.environ.get("GITHUB_OUTPUT"):
         with Path(output).open("a", encoding="utf-8") as stream:
             print(f'build={str(bool(plan["matrix"])).lower()}', file=stream)
             print(f'matrix={json.dumps({"include": plan["matrix"]}, separators=(",", ":"))}', file=stream)
             print(f'source={json.dumps(plan["source"], separators=(",", ":"))}', file=stream)
-            rows = plan["matrix"]
-            single_artifact = f'openwrt-{rows[0]["id"]}' if len(rows) == 1 else ""
-            print(f"single_artifact={single_artifact}", file=stream)
+            print(f"reconcile={str(reconcile).lower()}", file=stream)
 
 
 if __name__ == "__main__":

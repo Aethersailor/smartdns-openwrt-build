@@ -20,11 +20,27 @@ po_version_prefix=$(jq -r '.luci.po_version_prefix // ""' <<< "$SOURCES")
 components=$(jq -r '.components | join(" ")' <<< "$BUILD")
 
 printf 'Downloading OpenWrt SDK %s\n' "$sdk_url"
-curl -fLsS --connect-timeout 20 --max-time 1500 --speed-limit 32768 --speed-time 60 --retry 1 --retry-max-time 70 --retry-delay 2 \
-    --write-out 'SDK HTTP %{http_code}, received %{size_download} bytes in %{time_total}s\n' \
-    "$sdk_url" -o "$work/sdk.tar.zst"
-printf '%s  %s\n' "$sdk_hash" "$work/sdk.tar.zst" | sha256sum --check
-tar --zstd -xf "$work/sdk.tar.zst" -C "$sdk" --strip-components=1
+archive="$work/sdk.tar.zst"
+for attempt in 1 2 3; do
+    if curl -fLsS --http1.1 --continue-at - --connect-timeout 20 --max-time 900 \
+        --speed-limit 32768 --speed-time 60 \
+        --write-out 'SDK HTTP %{http_code}, received %{size_download} bytes in %{time_total}s\n' \
+        "$sdk_url" -o "$archive"; then
+        break
+    else
+        status=$?
+    fi
+    if [[ "$attempt" == 3 ]]; then
+        exit "$status"
+    fi
+    # A refreshed Snapshot or a server that rejects ranges can invalidate the partial file.
+    if [[ "$status" == 22 || "$status" == 33 ]]; then
+        rm -f -- "$archive"
+    fi
+    sleep "$((attempt * 2))"
+done
+printf '%s  %s\n' "$sdk_hash" "$archive" | sha256sum --check
+tar --zstd -xf "$archive" -C "$sdk" --strip-components=1
 
 curl -fLsS --retry 3 "https://raw.githubusercontent.com/pymumu/openwrt-smartdns/$recipe/Makefile" \
     -o "$feed/smartdns/Makefile"
@@ -86,14 +102,7 @@ fi
 if [[ " $components " == *" luci "* ]]; then
     build_targets+=(package/feeds/smartdnsbuild/luci-app-smartdns/compile)
 fi
-if [[ "$components" == luci ]]; then
-    # The SDK's normal entry point prepares staging before invoking its package make.
-    make prereq
-    OPENWRT_BUILD=1 make -r -j"$(nproc)" V=s \
-        --assume-old=package/feeds/smartdnsbuild/smartdns/compile "${build_targets[@]}"
-else
-    make -j"$(nproc)" V=s "${build_targets[@]}"
-fi
+make -j"$(nproc)" V=s "${build_targets[@]}"
 
 package_dir="bin/packages/$arch/smartdnsbuild"
 case " $components " in

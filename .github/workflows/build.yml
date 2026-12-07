@@ -32,11 +32,12 @@ jobs:
   plan:
     if: '!inputs.reuse_luci_run'
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     outputs:
       build: ${{ steps.plan.outputs.build }}
       matrix: ${{ steps.plan.outputs.matrix }}
       source: ${{ steps.plan.outputs.source }}
-      single_artifact: ${{ steps.plan.outputs.single_artifact }}
+      reconcile: ${{ steps.plan.outputs.reconcile }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -58,11 +59,12 @@ jobs:
           fi
           python3 scripts/plan.py "${args[@]}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: steps.plan.outputs.build == 'true'
+        if: steps.plan.outputs.build == 'true' || steps.plan.outputs.reconcile == 'true'
         with:
           name: build-plan
           path: plan.json
           if-no-files-found: error
+          overwrite: true
           retention-days: 3
 
   build:
@@ -70,6 +72,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.build == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
@@ -92,17 +95,22 @@ jobs:
         run: bash scripts/build.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: openwrt-${{ matrix.id }}
+          name: ${{ matrix.artifact }}
           path: packages/*.apk
           if-no-files-found: error
+          overwrite: true
           retention-days: 3
 
   publish:
     needs: [plan, build]
     if: >-
       !cancelled() && github.ref_name == github.event.repository.default_branch && inputs.luci_only != true
-      && (inputs.reuse_luci_run || needs.build.result == 'success')
+      && (inputs.reuse_luci_run
+      || (needs.plan.result == 'success' && (needs.plan.outputs.build == 'true' || needs.plan.outputs.reconcile == 'true')))
     runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
     permissions:
       contents: write
       actions: read
@@ -114,16 +122,11 @@ jobs:
         if: '!inputs.reuse_luci_run'
         with:
           name: build-plan
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        if: '!inputs.reuse_luci_run'
-        with:
-          name: ${{ needs.plan.outputs.single_artifact }}
-          pattern: openwrt-*
-          path: ${{ needs.plan.outputs.single_artifact && format('artifacts/{0}', needs.plan.outputs.single_artifact) || 'artifacts' }}
-          merge-multiple: false
       - name: Install the APK signing tool
+        if: inputs.reuse_luci_run || needs.plan.outputs.build == 'true'
         run: bash scripts/apk-tool.sh
       - name: Sign packages and publish releases
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
           APK_SIGNING_KEY: ${{ secrets.APK_SIGNING_KEY }}
@@ -132,6 +135,7 @@ jobs:
 
   notify-feed:
     needs: publish
+    if: needs.publish.outputs.published == 'true'
     uses: Aethersailor/openwrt-package-feed/.github/workflows/notify-feed.yml@b89d3cff99cb9392f9306f9315441b25fadf0981
     with:
       app_client_id: ${{ vars.FEED_DISPATCH_APP_CLIENT_ID }}
