@@ -1,5 +1,5 @@
 {
-  "manifest": "https://github.com/Aethersailor/smartdns-openwrt-build/releases/download/Release48.5/manifest.json",
+  "manifest": "https://github.com/Aethersailor/smartdns-openwrt-build/releases/download/Release48.5-openwrt-cba1eccb73e87801/manifest.json",
   "packages": {
     "25.12.6/aarch64_generic": {
       "apk": {
@@ -75,36 +75,26 @@
       "apk": {
         "luci-app-smartdns": {
           "asset": "openwrt-snapshot-aarch64_generic-luci-app-smartdns.apk",
-          "build": {
-            "id": "25.12.6-x86_64",
-            "sdk": "r33311-981c978eff",
-            "workflow": "https://github.com/Aethersailor/smartdns-openwrt-build/actions/runs/47750623337"
-          },
-          "sha256": "23f3425545fcd8e46de634613e9d22ff0d7724d781c49cde3f098834629b961a",
+          "sha256": "d0b9aa7780cc4ae8098eb02368d87b904298c7ab63f786752a6de9e5bd5075e9",
           "version": "1.2026.48.3-r1"
         },
         "luci-i18n-smartdns-zh-cn": {
           "asset": "openwrt-snapshot-aarch64_generic-luci-i18n-smartdns-zh-cn.apk",
-          "build": {
-            "id": "25.12.6-x86_64",
-            "sdk": "r33311-981c978eff",
-            "workflow": "https://github.com/Aethersailor/smartdns-openwrt-build/actions/runs/47750623337"
-          },
-          "sha256": "b25dfe8a9cdc93644005d9712cbe41cfd2e2857b3a1d6e58ec5595db96e1465c",
+          "sha256": "fdf3560803af318d155bfc0ea78ee9fef9b5a8a20059734704667d3a22016c8e",
           "version": "100.26.306.39051~8f0c702"
         },
         "smartdns": {
           "asset": "openwrt-snapshot-aarch64_generic-smartdns.apk",
-          "sha256": "aa3fbf944a961f21d7a92c71346511f68158be9aed866be67bc437cb71acb6dd",
+          "sha256": "1af050088dcc219247c3f7bdf4a158038b36b683bb688c3935f8e32fcef05894",
           "version": "48.5-r1"
         },
         "smartdns-ui": {
           "asset": "openwrt-snapshot-aarch64_generic-smartdns-ui.apk",
-          "sha256": "c330526364632fb7829ea020d664a3b5b92f898db03cfd7397f6a1d4d5fb77ae",
+          "sha256": "4444dd55ac4a9fc1ed33ad82f776a15380e0eba34fd21b6220d61bfdfc01085f",
           "version": "48.5-r1"
         }
       },
-      "sdk": "r38812-9a7dadf52f"
+      "sdk": "r38876-d3780d79bd"
     },
     "snapshot/x86_64": {
       "apk": {
@@ -155,5 +145,5 @@
       "webui": "6a64c5bbfe89f7d05eec1a5d0b1c7d41972eb86c"
     }
   },
-  "tag": "Release48.5"
+  "tag": "Release48.5-openwrt-cba1eccb73e87801"
 }
