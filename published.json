@@ -1,5 +1,5 @@
 {
-  "manifest": "https://github.com/Aethersailor/smartdns-openwrt-build/releases/download/Release48.5-openwrt-d44cab82677e362c/manifest.json",
+  "manifest": "https://github.com/Aethersailor/smartdns-openwrt-build/releases/download/Release48.5-openwrt-be72e645f8adf033/manifest.json",
   "packages": {
     "25.12.6/aarch64_generic": {
       "apk": {
@@ -75,26 +75,26 @@
       "apk": {
         "luci-app-smartdns": {
           "asset": "openwrt-snapshot-aarch64_generic-luci-app-smartdns.apk",
-          "sha256": "d0b9aa7780cc4ae8098eb02368d87b904298c7ab63f786752a6de9e5bd5075e9",
+          "sha256": "5eeea2b0b45dffcdb571dfaee22d738d6ca55c9ed471701149a0990ff425fc8e",
           "version": "1.2026.48.3-r1"
         },
         "luci-i18n-smartdns-zh-cn": {
           "asset": "openwrt-snapshot-aarch64_generic-luci-i18n-smartdns-zh-cn.apk",
-          "sha256": "fdf3560803af318d155bfc0ea78ee9fef9b5a8a20059734704667d3a22016c8e",
+          "sha256": "3a50fa9e785aea375ecd11cc6e28cc61f61bc8524cc660c7f65f65ee318dd44a",
           "version": "100.26.306.39051~8f0c702"
         },
         "smartdns": {
           "asset": "openwrt-snapshot-aarch64_generic-smartdns.apk",
-          "sha256": "1af050088dcc219247c3f7bdf4a158038b36b683bb688c3935f8e32fcef05894",
+          "sha256": "e242acd3f3b11f6eb88d54f3cb3aa0325b00f8028fcc23860e8a1b727cbd7286",
           "version": "48.5-r1"
         },
         "smartdns-ui": {
           "asset": "openwrt-snapshot-aarch64_generic-smartdns-ui.apk",
-          "sha256": "4444dd55ac4a9fc1ed33ad82f776a15380e0eba34fd21b6220d61bfdfc01085f",
+          "sha256": "633f113f7dc559f7cd071339696a413fc2cd80d4fc8fe39b91ecaf829fc07ad6",
           "version": "48.5-r1"
         }
       },
-      "sdk": "r38876-d3780d79bd"
+      "sdk": "r38883-e516585280"
     },
     "snapshot/x86_64": {
       "apk": {
@@ -145,5 +145,5 @@
       "webui": "6a64c5bbfe89f7d05eec1a5d0b1c7d41972eb86c"
     }
   },
-  "tag": "Release48.5-openwrt-d44cab82677e362c"
+  "tag": "Release48.5-openwrt-be72e645f8adf033"
 }
