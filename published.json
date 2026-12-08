@@ -1,5 +1,5 @@
 {
-  "manifest": "https://github.com/Aethersailor/smartdns-openwrt-build/releases/download/Release48.5-openwrt-cba1eccb73e87801/manifest.json",
+  "manifest": "https://github.com/Aethersailor/smartdns-openwrt-build/releases/download/Release48.5-openwrt-d44cab82677e362c/manifest.json",
   "packages": {
     "25.12.6/aarch64_generic": {
       "apk": {
@@ -100,26 +100,26 @@
       "apk": {
         "luci-app-smartdns": {
           "asset": "openwrt-snapshot-x86_64-luci-app-smartdns.apk",
-          "sha256": "7c485eafbd8a9d2906540cd098b744b8cf566ffe8d9d304af49d7aa3f92e6d96",
+          "sha256": "58bdadb99d4193720d814cd25d2973b93d53361710b233b6837ba9668e25bc63",
           "version": "1.2026.48.3-r1"
         },
         "luci-i18n-smartdns-zh-cn": {
           "asset": "openwrt-snapshot-x86_64-luci-i18n-smartdns-zh-cn.apk",
-          "sha256": "bb17535d19488b0b65d79651d317781287b26864cb41c76becc979ad6add0d38",
+          "sha256": "553cd0b3cf89104a8fa163137ad4db92cc5349d045a287131d53654aa3c15298",
           "version": "100.26.306.39051~8f0c702"
         },
         "smartdns": {
           "asset": "openwrt-snapshot-x86_64-smartdns.apk",
-          "sha256": "93f0ece9405ad56c56fb7446aaca1f2c0ef05446a44287bef21e7aae7c224f3b",
+          "sha256": "a502b58b63abe256a7a8e0797fe19d8348ff7d5635a5c5cab725180d18a7ba66",
           "version": "48.5-r1"
         },
         "smartdns-ui": {
           "asset": "openwrt-snapshot-x86_64-smartdns-ui.apk",
-          "sha256": "4aec6a633e1084908bb8b3fe7e7fddcd0c62470072ad00cac4eb2d1bb9fc1c79",
+          "sha256": "c7d4b3c4075b231fceb1dfea230882c9dd8a6958b245a738b7dfd40e553a4597",
           "version": "48.5-r1"
         }
       },
-      "sdk": "r38871-5bf20f7494"
+      "sdk": "r38882-c704e389ba"
     }
   },
   "source": {
@@ -145,5 +145,5 @@
       "webui": "6a64c5bbfe89f7d05eec1a5d0b1c7d41972eb86c"
     }
   },
-  "tag": "Release48.5-openwrt-cba1eccb73e87801"
+  "tag": "Release48.5-openwrt-d44cab82677e362c"
 }
