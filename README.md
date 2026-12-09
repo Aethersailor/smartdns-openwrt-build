@@ -1,5 +1,7 @@
 # SmartDNS for OpenWrt
 
+> 本仓库保留历史源码和 Release。OpenWrt 主线 SNAPSHOT 的 SmartDNS APK 由 [OpenWrt 软件源](https://github.com/Aethersailor/openwrt-package-feed) 构建和发布。
+
 在 GitHub Actions 中使用 OpenWrt 最新正式版的官方 SDK 编译 SmartDNS APK，覆盖 `x86_64` 和 `aarch64_generic`。[最新发布](https://github.com/Aethersailor/smartdns-openwrt-build/releases/latest)
 
 ## 安装
