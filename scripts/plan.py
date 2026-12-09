@@ -150,8 +150,7 @@ def openwrt_release():
 
 
 def sdk_metadata(version, target, previous=None):
-    section = "snapshots" if version == "snapshot" else f"releases/{version}"
-    url = f'https://downloads.openwrt.org/{section}/targets/{target["target"]}/'
+    url = f'https://downloads.openwrt.org/releases/{version}/targets/{target["target"]}/'
     version_info = download(f"{url}version.buildinfo")
     feeds_info = download(f"{url}feeds.buildinfo")
     revision = version_info.strip()
@@ -197,7 +196,7 @@ def sdk_metadata(version, target, previous=None):
     }
 
 
-def discover(repository, target_file, channel, force, *, luci_only=False):
+def discover(repository, target_file, force, *, luci_only=False):
     previous = manifest(repository)
     pending = []
     try:
@@ -212,62 +211,56 @@ def discover(repository, target_file, channel, force, *, luci_only=False):
         pending.append(f"upstream source discovery: {error}")
     tag = source["tag"]
     current_builds = previous["builds"] if previous["source"].get("tag") == tag else {}
+    legacy_snapshot = any(key.startswith("snapshot/") for key in current_builds)
     targets = json.loads(target_file.read_text(encoding="utf-8"))
     if luci_only:
         # Both LuCI APKs are noarch, so one SDK suffices.
         targets = targets[:1]
-        channels = ("release",) if channel == "release" else ("snapshot",)
-        component_names = ("luci",)
-    else:
-        channels = ("release", "snapshot") if not current_builds or channel == "all" else (channel,)
-        component_names = ("core", "luci", "ui")
+    component_names = ("luci",) if luci_only else ("core", "luci", "ui")
+    plan = {"source": source, "previous": previous, "matrix": [], "required": [], "pending": pending}
+    try:
+        version = openwrt_release()
+    except METADATA_ERRORS as error:
+        pending.append(f"release SDK discovery: {error}")
+        return plan
 
-    matrix = []
-    required = {}
-    for selected in channels:
+    for target in targets:
+        key = f'{version}/{target["arch"]}'
+        plan["required"].append(key)
+        existing = current_builds.get(key, {})
+        components = [
+            name for name in component_names
+            if force or luci_only or existing.get("source", {}).get(name) != source[name]
+        ]
         try:
-            version = openwrt_release() if selected == "release" else "snapshot"
+            sdk = sdk_metadata(version, target, None if components else existing.get("sdk"))
         except METADATA_ERRORS as error:
-            pending.append(f"{selected} SDK discovery: {error}")
+            pending.append(f"{key}: {error}")
             continue
-        required[version] = [f'{version}/{target["arch"]}' for target in targets]
-        for target in targets:
-            key = f'{version}/{target["arch"]}'
-            existing = current_builds.get(key, {})
-            components = [
-                name for name in component_names
-                if force or existing.get("source", {}).get(name) != source[name]
-            ]
-            try:
-                sdk = sdk_metadata(version, target, None if components else existing.get("sdk"))
-            except METADATA_ERRORS as error:
-                pending.append(f"{key}: {error}")
-                continue
-            if existing.get("sdk") != sdk:
-                components = list(component_names)
-            if components:
-                build_id = f'{version}-{target["arch"]}'
-                fingerprint = hashlib.sha256(json.dumps([sdk, source, components], sort_keys=True).encode()).hexdigest()[:16]
-                matrix.append({
-                    **target,
-                    "id": build_id,
-                    "artifact": f"openwrt-{build_id}-{fingerprint}",
-                    "version": version,
-                    "sdk": sdk,
-                    "components": components,
-                })
-    return {"source": source, "previous": previous, "matrix": matrix, "required": required, "pending": pending}
+        if existing.get("sdk") != sdk or legacy_snapshot:
+            components = list(component_names)
+        if components:
+            build_id = f'{version}-{target["arch"]}'
+            fingerprint = hashlib.sha256(json.dumps([sdk, source, components], sort_keys=True).encode()).hexdigest()[:16]
+            plan["matrix"].append({
+                **target,
+                "id": build_id,
+                "artifact": f"openwrt-{build_id}-{fingerprint}",
+                "version": version,
+                "sdk": sdk,
+                "components": components,
+            })
+    return plan
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--repository", default=os.environ.get("GITHUB_REPOSITORY"))
-    parser.add_argument("--channel", choices=("all", "release", "snapshot"), default="all")
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--luci-only", action="store_true")
     parser.add_argument("--output", type=Path, default=Path("plan.json"))
     args = parser.parse_args()
-    plan = discover(args.repository, Path("targets.json"), args.channel, args.force, luci_only=args.luci_only)
+    plan = discover(args.repository, Path("targets.json"), args.force, luci_only=args.luci_only)
     tracked = Path("published.json")
     recorded = json.loads(tracked.read_text(encoding="utf-8")) if tracked.exists() else {}
     release_tag = plan["previous"]["release_tag"]

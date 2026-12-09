@@ -1,10 +1,10 @@
 # SmartDNS for OpenWrt
 
-使用 OpenWrt 官方 SDK 在 GitHub Actions 编译 SmartDNS APK，支持 OpenWrt 正式版和主线 Snapshot。构建架构为 `x86_64` 和 `aarch64_generic`。[最新发布](https://github.com/Aethersailor/smartdns-openwrt-build/releases/latest)
+在 GitHub Actions 中使用 OpenWrt 最新正式版的官方 SDK 编译 SmartDNS APK，覆盖 `x86_64` 和 `aarch64_generic`。[最新发布](https://github.com/Aethersailor/smartdns-openwrt-build/releases/latest)
 
 ## 安装
 
-在路由器上用 `ubus call system board` 查看固件版本和修订，用 `cat /etc/apk/arch` 查看软件包架构。从 Release 下载表选择同一固件和架构的 APK。Snapshot 附件的 SDK 修订号也在下载表中。
+在路由器上用 `ubus call system board` 查看固件版本，用 `cat /etc/apk/arch` 查看软件包架构。从发布页选择对应正式版和架构的 APK。下载表同时列出构建使用的 SDK 修订号。
 
 下载本体、LuCI、简体中文包和签名公钥，按 `SHA256SUMS` 核对 APK，再上传至路由器的同一目录。以下以 OpenWrt `25.12.6` 的 `x86_64` 为例。首次安装时导入公钥。
 
@@ -23,10 +23,10 @@ apk add "./$prefix-smartdns-ui.apk"
 
 ## 更新方式
 
-- GitHub Actions 每小时检查两种固件的构建输入。SDK 和校验表分段下载，传输失败的分段会重试。暂时无法构建的目标在下次检查时重试。通过 Actions 页面也可以按固件系列手动重建。
+- GitHub Actions 每小时检查 OpenWrt 最新正式版及 SmartDNS 构建输入。SDK 和校验表分段下载，传输失败的分段会重试。暂时无法构建的目标在下次检查时重试。也可以在 Actions 页面手动重建。
 - SmartDNS 本体和 Rust UI 插件使用同一上游正式标签。发布标签由上游标签和构建批次标识组成。
 - LuCI 提交更新时单独编译 LuCI 与简中包。在作者为同一版 SmartDNS 更新 OpenWrt 配方中的 WebUI 提交时，单独补发 UI APK。
-- OpenWrt 发布新正式版或 Snapshot SDK 更新时，使用对应新 SDK 编译。工作流先上传草稿，校验完整包组后再将其设为最新发布。上一批已验证的 APK 可继续下载。`manifest.json` 记录各目标的源码提交、SDK 修订和 APK 校验值。
+- OpenWrt 发布新正式版时，工作流使用该版本的 SDK 构建两个架构。两种架构的包组齐全后，工作流校验草稿附件并设为最新发布。上一批已验证的 APK 可继续下载。`manifest.json` 记录各目标的源码提交、SDK 修订和 APK 校验值。
 
 [`published.json`](published.json) 记录当前发布的构建，每次成功发布后由工作流更新。
 

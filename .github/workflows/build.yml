@@ -5,13 +5,8 @@ on:
     - cron: '19 * * * *'
   workflow_dispatch:
     inputs:
-      channel:
-        description: OpenWrt channel to update in an existing release
-        type: choice
-        options: [all, release, snapshot]
-        default: all
       force:
-        description: Rebuild the selected official SDKs
+        description: Rebuild with the latest official OpenWrt release SDKs
         type: boolean
         default: false
       luci_only:
@@ -42,15 +37,14 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Resolve upstream sources and official SDKs
+      - name: Resolve upstream sources and the latest release SDKs
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          CHANNEL: ${{ inputs.channel || 'all' }}
           FORCE: ${{ inputs.force }}
           LUCI_ONLY: ${{ inputs.luci_only }}
         run: |
-          args=(--channel "$CHANNEL")
+          args=()
           if [[ "$FORCE" == true ]]; then
             args+=(--force)
           fi

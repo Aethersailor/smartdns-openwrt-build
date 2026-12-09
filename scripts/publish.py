@@ -8,7 +8,7 @@ import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from plan import api, manifest
+from plan import api, manifest, openwrt_release
 
 
 PACKAGE_COMPONENTS = {
@@ -197,7 +197,11 @@ def plan_from_luci_run(repository, run_id):
 
     previous = manifest(repository)
     source = {**previous["source"], "luci": built_plan["source"]["luci"]}
-    if not previous["builds"] or source.get("tag") != built_plan["source"]["tag"]:
+    version = openwrt_release()
+    if built["version"] != version:
+        raise ValueError(f"Run {run_id} must use the SDK for OpenWrt {version}")
+    release_builds = {name: row for name, row in previous["builds"].items() if row["version"] == version}
+    if not release_builds or source.get("tag") != built_plan["source"]["tag"]:
         raise ValueError("The LuCI artifact must match the current SmartDNS release")
     if previous["source"].get("luci") not in (built_plan["previous"]["source"].get("luci"), source["luci"]):
         raise ValueError("The published LuCI source changed since this build")
@@ -211,10 +215,10 @@ def plan_from_luci_run(repository, run_id):
             "artifact": artifact,
             "luci_artifact": luci_artifact,
         }
-        for row in previous["builds"].values()
+        for row in release_builds.values()
     ]
     print(f'Reusing LuCI APKs from run {run_id} for {len(matrix)} existing {source["tag"]} entries')
-    return {"source": source, "previous": previous, "matrix": matrix, "required": {}}
+    return {"source": source, "previous": previous, "matrix": matrix, "required": list(release_builds)}
 
 
 def stage_updates(repository, plan, builds, directory, apk, key, pubkey, reuse_luci_run):
@@ -249,18 +253,13 @@ def stage_updates(repository, plan, builds, directory, apk, key, pubkey, reuse_l
 
 
 def publishable_updates(required, existing, staged):
-    if not existing and len(required) != 2:
-        return {}
     available = {**existing, **staged}
-    # The feed shares LuCI APKs across both architectures for each OpenWrt version.
-    ready = {
-        version for version, targets in required.items()
-        if available.keys() >= set(targets)
-        and all(available[target]["source"] == available[targets[0]]["source"] for target in targets)
-    }
-    if not existing and ready != required.keys():
+    # The feed shares LuCI APKs across both architectures.
+    if not all(target in available for target in required):
         return {}
-    return {build: entry for build, entry in staged.items() if not required or entry["version"] in ready}
+    if any(available[target]["source"] != available[required[0]]["source"] for target in required):
+        return {}
+    return staged
 
 
 def carry_forward(repository, previous_tag, builds, directory, apk, pubkey):
@@ -289,7 +288,9 @@ def main():
     previous_tag = previous["release_tag"]
     published = False
     if plan["matrix"]:
-        builds = previous["builds"] if previous["source"].get("tag") == source["tag"] else {}
+        builds = {}
+        if previous["source"].get("tag") == source["tag"]:
+            builds = {name: previous["builds"][name] for name in plan["required"] if name in previous["builds"]}
         published = build_release(repository, plan, builds, signing_key, reuse_luci_run)
     if not published and previous_tag:
         published = record_publication(
